@@ -1,0 +1,44 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: "0.0.0.0:4318"
+
+processors:
+  transform:
+    trace_statements:
+      - context: span
+        statements:
+          # Map WatsonX input/output to OpenInference conventions (recognized by LangSmith)
+          - set(attributes["input.value"], attributes["input"]) where attributes["input"] != nil
+          - set(attributes["output.value"], attributes["output"]) where attributes["output"] != nil
+
+          # Set LangSmith span kind: LLM spans vs chain spans
+          - set(attributes["openinference.span.kind"], "LLM") where attributes["llm.model_name"] != nil
+          - set(attributes["openinference.span.kind"], "CHAIN") where attributes["langchain.chain.name"] != nil and attributes["llm.model_name"] == nil
+          - set(attributes["openinference.span.kind"], "CHAIN") where attributes["openinference.span.kind"] == nil
+
+          # Map LLM model name
+          - set(attributes["gen_ai.request.model"], attributes["llm.model_name"]) where attributes["llm.model_name"] != nil
+          - set(attributes["gen_ai.system"], "watsonx") where attributes["llm.model_name"] != nil
+
+          # Map user ID and agent name as metadata
+          - set(attributes["langsmith.metadata.user_id"], attributes["langfuse.user.id"]) where attributes["langfuse.user.id"] != nil
+          - set(attributes["langsmith.metadata.agent_name"], attributes["workflow.name"]) where attributes["workflow.name"] != nil
+
+exporters:
+  otlphttp/langsmith:
+    traces_endpoint: "https://api.smith.langchain.com/otel/v1/traces"
+    compression: none
+    headers:
+      x-api-key: "${LANGSMITH_API_KEY}"
+
+  debug:
+    verbosity: detailed
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [transform]
+      exporters: [otlphttp/langsmith, debug]

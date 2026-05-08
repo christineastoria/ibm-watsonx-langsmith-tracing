@@ -1,0 +1,18 @@
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.121.0
+    command: ["--config", "/etc/otel/config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otel/config.yaml:ro
+    ports:
+      - "4318:4318"
+    environment:
+      - LANGSMITH_API_KEY=${LANGSMITH_API_KEY}
+    restart: unless-stopped
+
+  langfuse-health-mock:
+    image: hashicorp/http-echo
+    command: ["-text", '{"status":"ok","version":"2.0.0"}', "-listen", ":3000"]
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
