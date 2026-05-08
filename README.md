@@ -50,7 +50,7 @@ LangSmith
   python3 -m venv .venv && source .venv/bin/activate
   pip install -r requirements.txt
   ```
-- ngrok (SaaS only) → `brew install ngrok`
+- ngrok (for testing) → `brew install ngrok`
 
 ## Quick start
 
